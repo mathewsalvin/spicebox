@@ -66,7 +66,7 @@ class WalletTransaction(Base):
 
 class FoodItem(Base):
     __tablename__ = "FoodItem"
-    __table_args__ = (CheckConstraint("stockQuantity >= 0", name="ck_food_stock_non_negative"),)
+    __table_args__ = (CheckConstraint('"stockQuantity" >= 0', name="ck_food_stock_non_negative"),)
 
     id = Column(String, primary_key=True, default=gen_id)
     name = Column(String, nullable=False)
