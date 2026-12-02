@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("CUSTOMER") // CUSTOMER | ADMIN
+  createdAt    DateTime @default(now())
+
+  wallet Wallet?
+  orders Order[]
+}
+
+model Wallet {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  balance   Int      @default(50000) // stored in paise (50000 = ₹500.00)
+  updatedAt DateTime @updatedAt
+
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions WalletTransaction[]
+}
+
+model WalletTransaction {
+  id           String   @id @default(cuid())
+  walletId     String
+  orderId      String?
+  type         String   // CREDIT | DEBIT
+  reason       String   // INITIAL_SEED | SELF_TOPUP | ORDER_PAYMENT | ORDER_REFUND | ADMIN_ADJUSTMENT
+  amount       Int      // stored in paise
+  balanceAfter Int      // stored in paise
+  createdAt    DateTime @default(now())
+
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  order  Order? @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([walletId, createdAt])
+}
+
+model FoodItem {
+  id              String   @id @default(cuid())
+  name            String
+  description     String
+  category        String   // SNACKS | MEALS | BEVERAGES | DESSERTS
+  price           Int      // stored in paise
+  stockQuantity   Int      @default(0)
+  prepTimeMinutes Int      @default(10)
+  imageUrl        String
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  orderItems OrderItem[]
+}
+
+model Order {
+  id             String   @id @default(cuid())
+  orderNumber    String   @unique
+  customerId     String
+  status         String   @default("PLACED") // PLACED | PREPARING | READY | COMPLETED | CANCELLED
+  totalAmount    Int      // stored in paise
+  discountAmount Int      @default(0) // stored in paise
+  adminNotes     String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  customer           User                @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  items              OrderItem[]
+  walletTransactions WalletTransaction[]
+
+  @@index([customerId, createdAt])
+  @@index([status])
+}
+
+model OrderItem {
+  id                  String @id @default(cuid())
+  orderId             String
+  foodItemId          String
+  quantity            Int
+  unitPriceAtPurchase Int    // stored in paise
+  subtotal            Int    // stored in paise
+
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  foodItem FoodItem @relation(fields: [foodItemId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+}
